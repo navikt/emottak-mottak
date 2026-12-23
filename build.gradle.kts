@@ -14,6 +14,7 @@ val logstashVersion = "9.0"
 val kotlinLoggingVersion = "3.0.5"
 val kafkaVersion = "4.4.0"
 val jacksonVersion = "3.3.1"
+val mqVersion = "10.0.1.0"
 
 
 dependencies {
@@ -34,6 +35,7 @@ dependencies {
     runtimeOnly("net.logstash.logback:logstash-logback-encoder:${logstashVersion}")
 
     implementation("org.apache.kafka:kafka-clients:${kafkaVersion}")
+    implementation ("com.ibm.mq:com.ibm.mq.allclient:${mqVersion}")
 }
 
 java {

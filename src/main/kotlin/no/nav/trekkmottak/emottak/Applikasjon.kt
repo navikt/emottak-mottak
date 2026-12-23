@@ -13,14 +13,18 @@ import io.ktor.server.routing.routing
 import kotlinx.coroutines.launch
 import no.nav.trekkmottak.emottak.kafka.KafkaKonfigurasjon
 import no.nav.trekkmottak.emottak.kafka.TrekkinnmeldingsMottak
-import no.nav.trekkmottak.emottak.kafka.TrekkregisterProducer
-import no.nav.trekkmottak.emottak.responsavstemming.ResponsRepository
+import no.nav.trekkmottak.emottak.mq.MqClient
+import no.nav.trekkmottak.emottak.mq.MqKonfigurasjon
+import no.nav.trekkmottak.emottak.mq.ResponsMottak
+import no.nav.trekkmottak.emottak.responsmelding.ResponsRepository
+import no.nav.trekkmottak.emottak.responsmelding.ResponsMottaker
 import no.nav.trekkmottak.emottak.trekkinnmelding.TrekkinnmeldingMottaker
-import no.nav.trekkmottak.emottak.trekkinnmelding.TrekkinnmeldingValidator
 import org.apache.kafka.clients.admin.AdminClient
 import java.util.concurrent.TimeUnit
 
 val kafkaAdminklient = AdminClient.create(KafkaKonfigurasjon.default.adminConfig())
+val mqClient = MqClient(MqKonfigurasjon.default)
+
 // todo feature flag, dette kan vi også vente med til det nærmer seg at OS forsvinner.....
 // fint å legge opp til at prosessen støtter situasjonen når OS er borte
 val osErSanert = false
@@ -31,17 +35,20 @@ private fun Application.module() {
     }
 
     val responsRepository = ResponsRepository()
-    val trekkinnmeldingValidator = TrekkinnmeldingValidator()
-    val trekkregisterProducer = TrekkregisterProducer()
-    val trekkinnmeldingMottaker = TrekkinnmeldingMottaker(trekkinnmeldingValidator, responsRepository, trekkregisterProducer)
+    val mqKonfigurasjon = MqKonfigurasjon.default
+    val trekkinnmeldingMottaker = TrekkinnmeldingMottaker(responsRepository, mqKonfigurasjon)
+    val responsMottaker = ResponsMottaker(responsRepository, mqKonfigurasjon)
     val innmeldingsMottak = TrekkinnmeldingsMottak(trekkinnmeldingMottaker)
+    val responsMottak = ResponsMottak(mqKonfigurasjon, responsMottaker)
 
     launch {
         innmeldingsMottak.start()
+        responsMottak.start()
     }
 
     monitor.subscribe(ApplicationStopping) {
         innmeldingsMottak.stop()
+        responsMottak.stop()
     }
 }
 
@@ -59,6 +66,8 @@ private fun Route.internalNaisRoutes() {
             } catch (_: Exception) {
                 false
             }
+
+            // todo legg på MQ sjekk ?
 
             if (kafkaHealthy) {
                 call.respondText("ALIVE")
