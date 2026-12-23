@@ -11,26 +11,38 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.launch
-//import no.nav.skatteopplysninger.kafka.KafkaKonfigurasjon
-//import no.nav.skatteopplysninger.kafka.KafkaMeldingsmottak
+import no.nav.trekkmottak.emottak.kafka.KafkaKonfigurasjon
+import no.nav.trekkmottak.emottak.kafka.TrekkinnmeldingsMottak
+import no.nav.trekkmottak.emottak.kafka.TrekkregisterProducer
+import no.nav.trekkmottak.emottak.responsavstemming.ResponsRepository
+import no.nav.trekkmottak.emottak.trekkinnmelding.TrekkinnmeldingMottaker
+import no.nav.trekkmottak.emottak.trekkinnmelding.TrekkinnmeldingValidator
 import org.apache.kafka.clients.admin.AdminClient
 import java.util.concurrent.TimeUnit
 
-//val kafkaAdminklient = AdminClient.create(KafkaKonfigurasjon.default.adminConfig())
+val kafkaAdminklient = AdminClient.create(KafkaKonfigurasjon.default.adminConfig())
+// todo feature flag, dette kan vi også vente med til det nærmer seg at OS forsvinner.....
+// fint å legge opp til at prosessen støtter situasjonen når OS er borte
+val osErSanert = false
 
 private fun Application.module() {
     routing {
         internalNaisRoutes()
     }
 
-//    val meldingsmottak = KafkaMeldingsmottak()
-//    launch {
-//        meldingsmottak.start()
-//    }
+    val responsRepository = ResponsRepository()
+    val trekkinnmeldingValidator = TrekkinnmeldingValidator()
+    val trekkregisterProducer = TrekkregisterProducer()
+    val trekkinnmeldingMottaker = TrekkinnmeldingMottaker(trekkinnmeldingValidator, responsRepository, trekkregisterProducer)
+    val innmeldingsMottak = TrekkinnmeldingsMottak(trekkinnmeldingMottaker)
 
-//    monitor.subscribe(ApplicationStopping) {
-//        meldingsmottak.stop()
-//    }
+    launch {
+        innmeldingsMottak.start()
+    }
+
+    monitor.subscribe(ApplicationStopping) {
+        innmeldingsMottak.stop()
+    }
 }
 
 private fun Route.internalNaisRoutes() {
@@ -40,13 +52,13 @@ private fun Route.internalNaisRoutes() {
         }
         get("/isReady") {
             val kafkaHealthy = true
-//            try {
-//                kafkaAdminklient.listTopics()
-//                    .namesToListings()
-//                    .get(3, TimeUnit.SECONDS) != null
-//            } catch (_: Exception) {
-//                false
-//            }
+            try {
+                kafkaAdminklient.listTopics()
+                    .namesToListings()
+                    .get(3, TimeUnit.SECONDS) != null
+            } catch (_: Exception) {
+                false
+            }
 
             if (kafkaHealthy) {
                 call.respondText("ALIVE")
