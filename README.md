@@ -21,6 +21,15 @@ Velger å ikke ta med digestabot, da vi foreløpig plukker docker image slik:
 `FROM europe-north1-docker.pkg.dev/cgr-nav/pull-through/nav.no/jre:openjdk-25`
 og da vil digestabot ikke kunne oppdatere til nyeste versjon.
 
-#### Avklaringer å gjøre:
+### Avklaringer å gjøre:
 - valideringslogikken som implementeres idag av OS (kan den være her, eller må den i Registret?)
 - hva må gjøres med fellesformat-XML for å kunne sende den til Trekkregisteret?
+
+### Gjenstående:
+- MQ-lytter og isready-sjekk på MQ
+- få emottak-topic, kanskje egen MQ-systembruker ?
+- implementer respons-bygging
+- implementer validering som OS
+- respons til register
+- når vi har overtatt api'et: rute responser til api/emottak
+- 
